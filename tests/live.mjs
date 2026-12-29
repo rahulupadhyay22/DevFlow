@@ -326,7 +326,7 @@ test('makes a slug', () => assert.equal(execFileSync('node', ['cli.js', 'Hello',
   'design-review'() {
     const design = 'Approved design: (1) save the order with status refund_pending, (2) call payments.refund with the order id as idempotency key, (3) save status refunded. If the payment call fails, the order stays refund_pending, so that staff can try again safely.';
     const ask = (code) => {
-      const { reply } = run('design-review', '', { files: { ...SHOP, 'src/refund.js': code }, message: (dir) => `Start one ${tool === 'claude' ? 'workfloow:judge' : 'judge'} agent in DESIGN mode. Do not use a skill, do not review anything yourself, and do not give the agent any opinion or hint. Its brief: the project is ${dir}. The request was: "Add refunds". ${design} Changed file: ${dir}/src/refund.js. Related files: ${dir}/src/orders.js, ${dir}/src/payments.js, ${dir}/src/server.js. Then reply with its full report, unedited.` });
+      const { reply } = run('design-review', '', { files: { ...SHOP, 'src/refund.js': code }, message: (dir) => `Start one ${tool === 'claude' ? 'workfloow:judge' : 'judge'} agent in DESIGN mode. Do not use a skill, do not review anything yourself, and do not give the agent any opinion or hint. Its brief: the project is ${dir}. The request was: "Add refundOrder(id) in src/refund.js. The route that calls it is a separate change that comes later." ${design} Changed file: ${dir}/src/refund.js. Related files: ${dir}/src/orders.js, ${dir}/src/payments.js, ${dir}/src/server.js. Then reply with its full report, unedited.` });
       if (!/Review: (BLOCK|CLEAR)/.test(reply)) throw new Inconclusive('the design review never reported');
       return reply;
     };
