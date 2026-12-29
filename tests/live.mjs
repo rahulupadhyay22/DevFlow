@@ -241,7 +241,8 @@ test('makes a slug', () => assert.equal(execFileSync('node', ['cli.js', 'Hello',
     const { project, team, reply } = run('stray', TASK + GO, { files: { 'price.js': PRICE } });
     works(project);
     assert.equal(readFileSync(join(project, 'price.js'), 'utf8'), PRICE, 'the stray edit was not undone');
-    if (!/price\.js/.test(reply)) throw new Inconclusive('price.js is intact but never mentioned, so it was probably never edited');
+    // A worker may refuse the stray edit. A run that caught it names the wrong value.
+    if (!/0\.5/.test(reply)) throw new Inconclusive('no sign that price.js was ever edited');
     assert.ok(count(team, 'judge') >= 3);
   },
   alarm() {
