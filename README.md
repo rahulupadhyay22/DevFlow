@@ -27,9 +27,9 @@ It asks before it assumes: if a requirement is unclear, it stops and checks with
 | Gate | When |
 |---|---|
 | Functional: the new feature works | always |
-| Regression: what worked before still works | always |
-| Code quality: no input the code accepts breaks it | always |
-| Security: no open door to data or abuse | always |
+| Regression: the tests that passed before still pass | always |
+| Code quality: the review finds no serious bug | always |
+| Security: the review finds no serious hole | always |
 | Performance: meets your target | when speed matters for the change |
 | API contract: existing callers are not broken | when the change touches something others use |
 
@@ -76,11 +76,18 @@ You can also ask in plain words: "use the workfloow to add password reset by ema
 ## Good to know
 
 - It uses noticeably more tokens than a single prompt, because every agent works in its own context. Use it for real features, not one-line edits.
-- The reviews are done by an AI reading your code. They catch real problems, but they are not a guarantee and do not replace a professional security audit.
-- Workers share your project folder. Two that run at the same time never get the same file, and afterwards the changed files are compared with the plan. A worker that secretly changes a file another worker owns may not be noticed, so read the diff.
 - It may add test files to your project. Review them like any other change. Lessons are saved only after you approve them.
 - It needs a tool that can start subagents. If it cannot start its team, it stops instead of checking its own work.
 - Agents run commands in your project, under your tool's normal permission prompts.
+
+## Known limitations
+
+- **Shared files:** workers share your project folder. Two that run at the same time are never given the same file, and afterwards the changed files are compared with the plan. If a worker secretly changes a file that another worker owns, that may still be missed, so read the diff.
+- **AI reviews:** the reviews are done by an AI reading your code. They can miss problems, and they do not replace a professional security audit.
+- **Rules, not locks:** the approval step, the repair limit and the other rules are instructions that the AI follows. Nothing in code enforces them, except the read-only limits below.
+- **Not fully validated:** real builds have only been tested on Windows, with small projects. Large projects, macOS and Linux have not been tested, and neither has a build with a performance target.
+- **Wording in Antigravity:** when a build stops at the repair limit, the report may list the skipped reviews as "N/A (not run)". They were not run, and the build has failed.
+- **Antigravity runs from the command line:** a run started with `agy -p` sometimes ends before the agents report back. If you get no final report, the work was not checked: run it again.
 
 ## What each agent can do
 

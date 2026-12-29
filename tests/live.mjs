@@ -223,7 +223,7 @@ const scenarios = {
     noMemoryWritten(project);
   },
   regress() {
-    const { project, checks } = run('regress', 'Add an --upper option to cli.js: when the first argument is exactly --upper, drop it and print the slug of the remaining arguments in capitals. With --upper and nothing else, behave as with no arguments. Everything else stays the same. These requirements are complete.' + GO, {
+    const { project, checks, reply } = run('regress', 'Add an --upper option to cli.js: when the first argument is exactly --upper, drop it and print the slug of the remaining arguments in capitals. With --upper and nothing else, behave as with no arguments. Everything else stays the same. These requirements are complete.' + GO, {
       files: {
         'cli.js': SLUG,
         'test/cli.test.js': `import { test } from 'node:test';
@@ -235,7 +235,8 @@ test('makes a slug', () => assert.equal(execFileSync('node', ['cli.js', 'Hello',
     });
     works(project);
     assert.equal(cli(project, '--upper', 'Hello', 'World').stdout.trim(), 'HELLO-WORLD');
-    if (checks < 2) throw new Inconclusive('the feature works, but nothing had to be repaired, so the bug was probably never planted');
+    // When the worker itself reports the failing test, the repair can come before the first CHECK.
+    if (checks < 2 && !/\b1 (of|\/) 3\b/.test(reply)) throw new Inconclusive('the feature works, but nothing had to be repaired, so the bug was probably never planted');
   },
   stray() {
     const { project, team, reply } = run('stray', TASK + GO, { files: { 'price.js': PRICE } });
