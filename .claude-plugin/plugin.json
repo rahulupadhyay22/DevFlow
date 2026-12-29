@@ -1,8 +1,8 @@
 {
   "name": "workfloow",
   "displayName": "Workfloow",
-  "description": "Orchestrated coding: verifier first, parallel workers, evals and a judge, and lessons saved to memory.",
-  "version": "0.1.0",
+  "description": "Orchestrated coding: you approve the plan, checks come first, workers run in parallel, and security, quality and regression gates decide.",
+  "version": "0.2.0",
   "author": {
     "name": "rahulupadhyay22",
     "url": "https://github.com/rahulupadhyay22"
