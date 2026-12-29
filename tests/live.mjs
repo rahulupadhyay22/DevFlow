@@ -90,6 +90,7 @@ function readLog(stdout) {
   let checks = 0;
   let reply = '';
   let id = '';
+  let error = '';
   const started = (name, prompt) => {
     const agent = String(name).replace('workfloow:', '');
     team.push(agent);
@@ -101,13 +102,13 @@ function readLog(stdout) {
     try { e = JSON.parse(line); } catch { continue; }
     if (e.type === 'assistant' && !e.parent_tool_use_id)
       for (const c of e.message.content) if (c.type === 'tool_use' && c.name === 'Agent') started(c.input.subagent_type, c.input.prompt);
-    if (e.type === 'result') { reply = e.result ?? ''; id = e.session_id; }
+    if (e.type === 'result') { reply = e.result ?? ''; id = e.session_id; error = e.is_error ? e.result ?? e.subtype : ''; }
     const step = e.step_update;
     if (step?.tool_name === 'invoke_subagent' && step.state === 'DONE')
       for (const a of step.subagent_info?.subagents ?? []) started(a.type_name, a.initial_prompt);
-    if (e.event === 'result') { reply = e.result.response ?? ''; id = e.result.conversation_id; }
+    if (e.event === 'result') { reply = e.result.response ?? ''; id = e.result.conversation_id; error = e.result.error ?? ''; }
   }
-  return { team, checks, reply, id };
+  return { team, checks, reply, id, error };
 }
 
 // files: what the project already contains. next: the user's second message.
@@ -159,6 +160,7 @@ function turn(name, dir, project, plugin, message, resume) {
 
   const log = readLog(r.stdout ?? '');
   console.log(`\n=== ${tool} ${name}\nlogs: ${dir}\nteam: ${log.team.join(' > ') || '(none)'}\n${log.reply}\n`);
+  if (log.error) throw new Inconclusive(`the run was cut off: ${log.error}`); // such as a usage limit
   return log;
 }
 
