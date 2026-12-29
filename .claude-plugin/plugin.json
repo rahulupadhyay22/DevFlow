@@ -2,7 +2,7 @@
   "name": "workfloow",
   "displayName": "Workfloow",
   "description": "Orchestrated coding: you approve the plan, checks come first, workers run in parallel, and security, quality and regression gates decide.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "rahulupadhyay22",
     "url": "https://github.com/rahulupadhyay22"

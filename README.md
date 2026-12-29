@@ -5,7 +5,7 @@ One command that runs a coding task through a team of agents instead of one long
 ```
 your request
    ↓
-orchestrator    asks about anything unclear, then shows you the plan and what will be tested
+orchestrator    asks about anything unclear, then shows you the design, the plan and what will be tested
    ↓
 you             approve the plan; nothing is written before that
    ↓
@@ -15,12 +15,22 @@ workers         write the code, in parallel where safe
    ↓
 verifier        runs the new checks and the old tests; failures go back to a worker
    ↓
-judge           reviews security and code quality, then gives a verdict based on evidence
+judge           reviews security, code quality and design, then gives a verdict based on evidence
    ↓
 memory-keeper   proposes lessons for CLAUDE.md or AGENTS.md; you approve them
 ```
 
 It asks before it assumes: if a requirement is unclear, it stops and checks with you before any code is written. To skip the approval step for one task, say "go ahead without approval" in your request. It stops after 3 repair rounds and tells you what still fails. If the reviews raise two false alarms, it asks you how to go on. It never commits or pushes unless you ask.
+
+## Size decides the design work
+
+| Size | Example | What you get |
+|---|---|---|
+| Small | a text change, a new option | no design step |
+| Medium | a new endpoint or page | a short design, and a review that the code follows it |
+| Large | payments, new stored data, another service | 2 or 3 design options with a recommendation, and the same review |
+
+It tells you the size it picked, and you can change it. For medium and large changes it also asks about growth, failures and limits when they affect the design.
 
 ## What has to pass
 
@@ -30,6 +40,7 @@ It asks before it assumes: if a requirement is unclear, it stops and checks with
 | Regression: the tests that passed before still pass | always |
 | Code quality: the review finds no serious bug | always |
 | Security: the review finds no serious hole | always |
+| Design: the code follows the design you approved | for medium and large changes |
 | Performance: meets your target | when speed matters for the change |
 | API contract: existing callers are not broken | when the change touches something others use |
 
@@ -84,6 +95,7 @@ You can also ask in plain words: "use the workfloow to add password reset by ema
 
 - **Shared files:** workers share your project folder. Two that run at the same time are never given the same file, and afterwards the changed files are compared with the plan. If a worker secretly changes a file that another worker owns, that may still be missed, so read the diff.
 - **AI reviews:** the reviews are done by an AI reading your code. They can miss problems, and they do not replace a professional security audit.
+- **Design advice:** the design is an AI's recommendation, based on your code and your answers. It can be wrong, so read it before you approve it.
 - **Rules, not locks:** the approval step, the repair limit and the other rules are instructions that the AI follows. Nothing in code enforces them, except the read-only limits below.
 - **Not fully validated:** real builds have only been tested on Windows, with small projects. Large projects, macOS and Linux have not been tested, and neither has a build with a performance target.
 - **Wording in Antigravity:** when a build stops at the repair limit, the report may list the skipped reviews as "N/A (not run)". They were not run, and the build has failed.
