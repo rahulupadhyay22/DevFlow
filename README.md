@@ -20,7 +20,7 @@ judge           reviews security and code quality, then gives a verdict based on
 memory-keeper   proposes lessons for CLAUDE.md or AGENTS.md; you approve them
 ```
 
-It asks before it assumes: if a requirement is unclear, it stops and checks with you before any code is written. To skip the approval step for one task, say "go ahead without approval" in your request. It stops after 3 repair rounds and tells you what still fails. It never commits or pushes unless you ask.
+It asks before it assumes: if a requirement is unclear, it stops and checks with you before any code is written. To skip the approval step for one task, say "go ahead without approval" in your request. It stops after 3 repair rounds and tells you what still fails. If the reviews raise two false alarms, it asks you how to go on. It never commits or pushes unless you ask.
 
 ## What has to pass
 
@@ -77,6 +77,7 @@ You can also ask in plain words: "use the workfloow to add password reset by ema
 
 - It uses noticeably more tokens than a single prompt, because every agent works in its own context. Use it for real features, not one-line edits.
 - The reviews are done by an AI reading your code. They catch real problems, but they are not a guarantee and do not replace a professional security audit.
+- Workers share your project folder. Two that run at the same time never get the same file, and afterwards the changed files are compared with the plan. A worker that secretly changes a file another worker owns may not be noticed, so read the diff.
 - It may add test files to your project. Review them like any other change. Lessons are saved only after you approve them.
 - It needs a tool that can start subagents. If it cannot start its team, it stops instead of checking its own work.
 - Agents run commands in your project, under your tool's normal permission prompts.
@@ -101,7 +102,7 @@ To try local changes in Claude Code: `claude --plugin-dir .`
 Before you release, run the tests:
 
 - `node --test tests/plugin.test.mjs`: fast structure checks, also run by CI
-- `node tests/live.mjs claude` or `node tests/live.mjs antigravity`: real builds in temporary folders, including sabotaged workers and code with known flaws. This uses your own account and tokens.
+- `node tests/live.mjs claude` or `node tests/live.mjs antigravity`: real builds in temporary folders, including sabotaged workers and reviewers, and code with known flaws. This uses your own account and tokens.
 
 When you release a change, raise `version` in both `plugin.json` and `.claude-plugin/plugin.json`.
 

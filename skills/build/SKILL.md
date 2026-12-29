@@ -84,9 +84,19 @@ The new check files and the existing test files are now frozen. Record their has
 
 ### 4. Build
 
+Before any worker starts, take a snapshot, so that you can see afterwards what really changed. Run `git status --porcelain -uall` and store every file it lists with `git hash-object -w`. Those files hold the user's own uncommitted work, or the verifier's checks. If a sandbox blocks that, or there is no repository, keep a copy of the project's files, without dependencies and build output, in the system temp folder.
+
 Start one `worker` per task. Run independent tasks in parallel and dependent ones in order. Give workers the acceptance criteria and the verifier's command. Do not give them the evals: the judge needs a test they did not aim at.
 
 When they finish, hash the check files again. If one changed, a worker tampered with it: have a `verifier` in SETUP mode restore it, and count it as a failure.
+
+Then compare the project with the snapshot. Every file that was changed, added or deleted must be owned by one of the tasks that just ran, and must be in the report of the worker that owns it. Do this after repairs too. Files that the project's own commands generate, such as build output, are not a breach.
+
+Anything else is a breach, even if all the tests pass. Tell the user which file it was, and start a repair round:
+
+- **Nobody owns the file:** have a worker bring back the snapshot content, or the committed content if the file was not in the snapshot. Never discard work the user had not committed.
+- **Another task owns the file:** give it back to its owner, to check that its own change is still complete and to remove what does not belong.
+- **The task cannot be done without that file:** nothing is undone. Add the file to the plan, and ask the user first if they would notice the difference.
 
 ### 5. Verify
 
@@ -110,9 +120,11 @@ Once CHECK passes, start two new `judge` agents in parallel, one in **SECURITY**
 
 Each finding is `BLOCKING` or `ADVISORY`. For every blocking one:
 
-1. Where it can be run, have a `verifier` in SETUP mode add a check that reproduces it. If the check shows that the code is right, dismiss the finding, keep the evidence for the final judge, and use no repair round.
+1. Where it can be run, have a `verifier` in SETUP mode add a check that reproduces it. If the check shows that the code is right, dismiss the finding, keep the evidence for the final judge, and use no repair round. Do not run a review again only because a finding was dismissed.
 2. If fixing it needs a decision, such as who may use the feature, ask the user. Only the user can accept a risk.
 3. Otherwise start a repair round with it.
+
+**False alarms.** Count the dismissed findings over the whole run. This count never resets either. Once it reaches 2, finish handling the findings you already have, then stop before the next agent. Show the user each dismissed finding with the evidence against it, and ask whether to go on to the final verdict or stop here. Ask only once per run. A finding that comes back after it was dismissed, for code that has not changed, needs no new check and is not counted again.
 
 When nothing blocking is left, start a new `judge` in **VERDICT** mode with the request and the user's answers, the acceptance criteria, the evals, the gates table, the changed files, and the full reports of the verifier and both reviews, unedited. The result is accepted only when:
 
