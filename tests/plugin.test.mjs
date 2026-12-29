@@ -60,6 +60,20 @@ test('the skill keeps its safety rules', () => {
   assert.match(skill, /cannot be started, \*\*stop\*\*/);
   assert.match(skill, /Never fill a gap with an assumption/);
   assert.match(skill, /never resets/);
+  assert.match(skill, /Start no agents and write no files until the user approves this plan/);
+  assert.match(skill, /Only the user can accept a risk/);
+  assert.match(skill, /Missing evidence is never a PASS/);
+  assert.match(skill, /score is at least 80%/);
+  for (const gate of ['Functional', 'Regression', 'Code quality', 'Security', 'Performance', 'API contract']) assert.ok(skill.includes(`| ${gate} |`), gate);
   assert.match(skill, /Write nothing to the memory file without a yes/);
   assert.doesNotMatch(skill, /play each role yourself/);
+});
+
+test('the skill and its agents use the same mode names', () => {
+  const skill = read('skills/build/SKILL.md');
+  for (const [a, modes] of [['verifier', ['SETUP', 'CHECK']], ['judge', ['SECURITY', 'QUALITY', 'VERDICT']]])
+    for (const m of modes) {
+      assert.ok(skill.includes(`**${m}** mode`), m);
+      assert.ok(read(`agents/${a}.md`).includes(`## ${m} mode`), m);
+    }
 });
