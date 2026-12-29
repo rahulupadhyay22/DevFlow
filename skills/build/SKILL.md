@@ -108,6 +108,8 @@ Start `verifier` in **SETUP** mode with the acceptance criteria and the gates th
 
 The new check files and the existing test files are now frozen. Record their hashes with `git hash-object <files>`, which also works on uncommitted files. Inside a git repository add `-w`, which also stores the content, so `git cat-file -p <hash>` can bring a file back. If a sandbox blocks `-w`, or there is no repository, keep a copy in the system temp folder instead. Later, only a `verifier` in SETUP mode may touch them: to add a check that was missing, or to correct one that proves wrong. Tell the user why, and record the new hashes. An existing test may change only if the user agreed to change the behaviour it covers.
 
+If the verifier returns questions, decide the small ones yourself: exact limits, spaces, which error comes first. Take the safest choice that fits the approved plan, give it to the verifier and the workers, and list it in the final report. Stop and ask the user only if the answer changes what they approved, touches a file outside the plan, or could lose data or weaken security.
+
 ### 4. Build
 
 Before any worker starts, take a snapshot, so that you can see afterwards what really changed. Run `git status --porcelain -uall` and store every file it lists with `git hash-object -w`. Those files hold the user's own uncommitted work, or the verifier's checks. If a sandbox blocks that, or there is no repository, keep a copy of the project's files, without dependencies and build output, in the system temp folder.
