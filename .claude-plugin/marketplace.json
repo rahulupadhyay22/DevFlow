@@ -1,0 +1,12 @@
+{
+  "name": "workfloow",
+  "description": "The Workfloow build-and-verify plugin",
+  "owner": { "name": "rahulupadhyay22" },
+  "plugins": [
+    {
+      "name": "workfloow",
+      "source": "./",
+      "description": "Orchestrated coding: verifier first, parallel workers, evals and a judge, and lessons saved to memory."
+    }
+  ]
+}

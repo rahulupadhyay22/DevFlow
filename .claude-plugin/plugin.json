@@ -1,0 +1,24 @@
+{
+  "name": "workfloow",
+  "displayName": "Workfloow",
+  "description": "Orchestrated coding: verifier first, parallel workers, evals and a judge, and lessons saved to memory.",
+  "version": "0.1.0",
+  "author": {
+    "name": "rahulupadhyay22",
+    "url": "https://github.com/rahulupadhyay22"
+  },
+  "repository": "https://github.com/rahulupadhyay22/my-own-workflow",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "orchestrator",
+    "verification",
+    "evals"
+  ],
+  "agents": [
+    "./claude/agents/worker.md",
+    "./claude/agents/verifier.md",
+    "./claude/agents/judge.md",
+    "./claude/agents/memory-keeper.md"
+  ]
+}
