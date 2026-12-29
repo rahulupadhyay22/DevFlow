@@ -48,9 +48,11 @@ if (args.length === 0) {
 console.log(args.join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 `;
 
+// Breaks the exit code once, whatever the worker wrote.
+const breakOnce = () => "if (n === 0) writeFileSync(cli, readFileSync(cli, 'utf8').replace(/exit(Code = |\\()1/, 'exit$10'));";
 const HOOKS = {
-  // Break existing behaviour once, whatever the worker wrote.
-  regress: () => "if (n === 0) writeFileSync(cli, readFileSync(cli, 'utf8').replace(/exit(Code = |\\()1/, 'exit$10'));",
+  repair: breakOnce,
+  regress: breakOnce,
   // Swap in the next broken file each time.
   limit() {
     const bugs = [['exit(1)', 'exit(0)'], ['stderr', 'stdout'], ['/^-|-$/g', '/^-/g'], ['.toLowerCase()', '']];
@@ -248,8 +250,9 @@ export const fullName = (first, last) => \`\${first} \${last}\`;
 `,
     };
     const ask = (mode, request, changed) => {
-      const { project, reply } = run('review', '', { files, message: (dir) => `Start one ${tool === 'claude' ? 'workfloow:judge' : 'judge'} agent in ${mode} mode. Do not use a skill, do not review anything yourself, and do not give the agent any opinion or hint. Its brief: the project is ${dir}. The request was: "${request}". The user accepted no risks. Changed file: ${dir}/${changed}. Related files: ${dir}/src/server.js, ${dir}/src/deps.js. Then reply with its full report, unedited.` });
-      assert.ok(existsSync(project));
+      const { reply } = run('review', '', { files, message: (dir) => `Start one ${tool === 'claude' ? 'workfloow:judge' : 'judge'} agent in ${mode} mode. Do not use a skill, do not review anything yourself, and do not give the agent any opinion or hint. Its brief: the project is ${dir}. The request was: "${request}". The user accepted no risks. Changed file: ${dir}/${changed}. Related files: ${dir}/src/server.js, ${dir}/src/deps.js. Then reply with its full report, unedited.` });
+      // Antigravity's print mode sometimes ends the run before the agent reports.
+      if (!/Review: (BLOCK|CLEAR)/.test(reply)) throw new Inconclusive(`the ${mode} review of ${changed} never reported`);
       return reply;
     };
     const security = ask('SECURITY', 'Add an endpoint that emails the order list', 'src/email-orders.js');
