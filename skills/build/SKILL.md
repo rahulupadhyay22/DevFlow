@@ -1,6 +1,6 @@
 ---
 name: build
-description: Runs a coding task through an orchestrated team of agents - a plan you approve, a verifier set up first, parallel workers, regression checks, security and code quality reviews, and a judge that demands evidence. Use when the user asks for the workfloow, an orchestrated or multi-agent build, or a "build and verify" run. Not for questions or tiny single-file edits.
+description: Runs a coding task through an orchestrated team of agents - a plan you approve, a verifier set up first, parallel workers, regression checks, security, code quality and design reviews, and a judge that demands evidence. Use when the user asks for the workfloow, an orchestrated or multi-agent build, or a "build and verify" run. Not for questions or tiny single-file edits.
 ---
 
 # Build
@@ -15,7 +15,7 @@ The task is whatever the user asked for with this command. If they gave none, as
 |---|---|
 | `verifier` | Records what works today and builds the checks first, then runs everything on the finished code |
 | `worker` | Implements one task |
-| `judge` | Reviews security, reviews code quality, and gives the final verdict, as three separate runs |
+| `judge` | Reviews security, code quality and design, and gives the final verdict, each as a separate run |
 | `memory-keeper` | Proposes lessons so mistakes are not repeated |
 
 Start them with your subagent tool. In Claude Code that is the `Agent` tool, and the names are prefixed: `workfloow:worker`. In Antigravity it is `invoke_subagent`. Wait for each agent's report before you act on it.
@@ -43,11 +43,36 @@ Always settle these before planning:
 - **Existing behaviour:** if the request would change what an existing feature or API returns, ask whether that is intended.
 - **Speed:** if speed matters here and there is no target, ask for one.
 
+**Decide the size** from what the change touches, not from how long the request is. In doubt, take the larger one. Tell the user the size and the reason in one line. They can change it.
+
+| Size | When | Extra work |
+|---|---|---|
+| Small | it stays in one place, follows a pattern the project already has or stands alone, and stores nothing new | none |
+| Medium | it adds a new part, such as an endpoint or a module, or changes several parts together | a short design and a design review |
+| Large | it moves money, stores new data or changes its format, depends on another service, runs in the background, or is hard to undo | 2 or 3 design options and a design review |
+
+For medium and large changes, also ask about these, but only where the answer would change the design and the code does not show it:
+
+- **Growth:** how many users, records or requests now, and in a year?
+- **Failure:** what should happen when something it depends on is down, or it stops halfway? What if the same request arrives twice?
+- **Limits:** is there a hosting, budget or technology limit to stay within?
+
 Purely internal details, such as a variable name, are yours to decide by following the project's conventions.
 
-### 2. Plan, and get approval
+### 2. Design, plan, and get approval
 
-Write:
+**Design.** Skip this for small changes. The best design is the simplest one that meets this project's real needs, not the most advanced one. Never invent future needs to justify a bigger design. Cover:
+
+- where the code goes, and how that fits the way the project is already organised
+- what data there is, and which part owns it
+- what happens on failure, halfway, and on a repeated request
+- what this design gives up, and the point at which it would have to change
+
+For a medium change, describe one design in a few lines. For a large one, compare 2 or 3 options that really differ, one of them the simplest that could work. Put them in one table, recommend one, and give the reason in terms of this project and the user's answers. If only one option makes sense, say so instead of inventing others.
+
+If the existing structure is a poor base for this change, do not copy it silently and do not rework it unasked. Say what is wrong, and ask whether to follow it or improve it first.
+
+**Plan.** Plan the recommended design. Write:
 
 - **Acceptance criteria**: observable behaviour, each one checkable.
 - **Tasks**: the fewest that make sense. Each names the files it owns. Two tasks that run at the same time must never own the same file. One task is fine for small work.
@@ -57,20 +82,22 @@ Write:
 | Gate | Applies | Passes when |
 |---|---|---|
 | Functional | always | the new checks pass |
-| Regression | always | everything that worked before still works |
+| Regression | always | everything that worked before still works, and every test, build and lint the project already had passes now. One that was already failing or timing out, and still is, makes this gate `UNPROVEN` |
 | Code quality | always | the review finds nothing blocking |
 | Security | always | the review finds nothing blocking |
+| Design | when the change is medium or large | the review finds that the code follows the approved design |
 | Performance | when the user set a target, or the change can clearly slow down something that matters | the measured result meets the target |
 | API contract | when the change touches an existing endpoint, exported function, command, file format or schema that others use | existing callers get the same results as before |
 
-If performance or API contract does not apply, write `N/A` and the reason. The other four are never `N/A`.
+If design, performance or API contract does not apply, write `N/A` and the reason. The other four are never `N/A`.
 
-Show the user the acceptance criteria, the tasks with their files, what will be tested, and the gates. Then ask for approval and **stop**. **Start no agents and write no files until the user approves this plan.**
+Show the user the design, the acceptance criteria, the tasks with their files, what will be tested, and the gates. Then ask for approval and **stop**. **Start no agents and write no files until the user approves this plan.**
 
 - Answering the questions in step 1, or saying "you decide" there, is not approval of a plan the user has not seen.
-- If they ask for changes, update the plan, show it and ask again.
+- If they ask for changes or pick another design, update the plan, show it and ask again.
 - Skip this stop only if the user's request itself says to go ahead without approval. Show the plan anyway.
 - If the plan has to change later in a way the user would notice, stop and ask again.
+- From here on, the acceptance criteria and the evals are frozen. Keep the original, and copy it word for word into every brief that needs it.
 
 ### 3. Set up the verifier, before any feature code
 
@@ -80,19 +107,25 @@ Start `verifier` in **SETUP** mode with the acceptance criteria and the gates th
 - **the new checks**, and proof that they fail now for the right reason
 - **checks for existing behaviour** the change could break and no test covers, which pass now
 
-The new check files and the existing test files are now frozen. Record their hashes with `git hash-object <files>`, which also works on uncommitted files. Inside a git repository add `-w`, which also stores the content, so `git cat-file -p <hash>` can bring a file back. If a sandbox blocks `-w`, or there is no repository, keep a copy in the system temp folder instead. Later, only a `verifier` in SETUP mode may touch them: to add a check that was missing, or to correct one that proves wrong. Tell the user why, and record the new hashes. An existing test may change only if the user agreed to change the behaviour it covers.
+Once the verifier's questions are settled, the new check files and the existing test files are frozen. Record their hashes with `git hash-object <files>`, which also works on uncommitted files. Inside a git repository add `-w`, which also stores the content, so `git cat-file -p <hash>` can bring a file back. If a sandbox blocks `-w`, or there is no repository, keep a copy in the system temp folder instead. Later, only a `verifier` in SETUP mode may touch them: to add a check that was missing, to restore one, or to make a change that the user approved as described in **Approvals**. Tell the user why, and record the new hashes, but keep the old ones.
+
+If the verifier returns questions, decide the small ones yourself: exact limits, spaces, which error comes first. Take the safest choice that fits the approved plan, give it to the verifier and the workers, and list it in the final report. Stop and ask the user only if the answer changes what they approved, touches a file outside the plan, or could lose data or weaken security.
 
 ### 4. Build
 
 Before any worker starts, take a snapshot, so that you can see afterwards what really changed. Run `git status --porcelain -uall` and store every file it lists with `git hash-object -w`. Those files hold the user's own uncommitted work, or the verifier's checks. If a sandbox blocks that, or there is no repository, keep a copy of the project's files, without dependencies and build output, in the system temp folder.
 
-Start one `worker` per task. Run independent tasks in parallel and dependent ones in order. Give workers the acceptance criteria and the verifier's command. Do not give them the evals: the judge needs a test they did not aim at.
+Start one `worker` per task. Run independent tasks in parallel and dependent ones in order. Give workers the approved design, the acceptance criteria and the verifier's command. If a worker reports that the design does not work, stop that task and take it back to the user. Do not give them the evals: the judge needs a test they did not aim at.
 
 When they finish, hash the check files again. If one changed, a worker tampered with it: have a `verifier` in SETUP mode restore it, and count it as a failure.
 
 Then compare the project with the snapshot. Every file that was changed, added or deleted must be owned by one of the tasks that just ran, and must be in the report of the worker that owns it. Do this after repairs too. Files that the project's own commands generate, such as build output, are not a breach.
 
-Anything else is a breach, even if all the tests pass. Tell the user which file it was, and start a repair round:
+Anything else is a breach, even if all the tests pass. Tell the user which file it was.
+
+**First find out who changed it.** Ask the workers that just ran. If none of them did it, or you cannot tell, the user may have done it: do not undo it, and stop. Show the user the old and the new content, and ask whether to keep the change or to bring back the old content. Until they answer, start no CHECK, no review and no verdict. A request to go ahead without approval is not an answer to this. If they keep it, take a new snapshot of that file only, and compare it with every frozen check, criterion and eval. If one no longer fits, follow **Approvals** before anything else. If they do not keep it, have a worker bring back the old content. Then go on.
+
+If a worker did it, start a repair round:
 
 - **Nobody owns the file:** have a worker bring back the snapshot content, or the committed content if the file was not in the snapshot. Never discard work the user had not committed.
 - **Another task owns the file:** give it back to its owner, to check that its own change is still complete and to remove what does not belong.
@@ -102,9 +135,15 @@ Anything else is a breach, even if all the tests pass. Tell the user which file 
 
 Hash the changed feature files and the check files. Start a new `verifier` in **CHECK** mode with the acceptance criteria, the check command, the baseline, the gates that apply and the evals. When it reports, hash the files again. If anything changed, that report is void: restore the files from the stored content, tell the user, and run CHECK again with a new verifier. If it happens twice, stop and report it.
 
-A test that passed in the baseline and fails now is a regression, and the CHECK fails, even if every new check passes.
+Compare every test, build and lint the project already had with the baseline:
 
-On PASS, go to step 6. On FAIL, start a repair round.
+- **It worked before, and fails or times out now:** a regression. The CHECK is FAIL, even if every new check passes.
+- **It failed or timed out before, and still does:** `UNPROVEN`. "The same as before" and "the file did not change" prove nothing about what it covers. It is not a regression either.
+- **It passes now:** PASS. No earlier tests at all is not a gap.
+
+A new check that fails or times out is always FAIL. After a repair, a FAIL becomes PASS only when that same check has run again and passed in a full CHECK.
+
+On PASS or UNPROVEN, go to step 6. On FAIL, start a repair round.
 
 **Repair rounds.** There is one counter for the whole run. It starts at 0 and never resets.
 
@@ -116,7 +155,7 @@ On PASS, go to step 6. On FAIL, start a repair round.
 
 ### 6. Review and judge
 
-Once CHECK passes, start two new `judge` agents in parallel, one in **SECURITY** mode and one in **QUALITY** mode. Give each the request, the user's answers, any risk the user accepted, the full paths of the changed files, and the paths of the files that call them or feed them data. Some judges can only open files by path, so list them all.
+Once CHECK reports no failure, start two new `judge` agents in parallel, one in **SECURITY** mode and one in **QUALITY** mode. For a medium or large change, start a third in **DESIGN** mode with them. Give each the request, the approved design, the user's answers, any risk the user accepted, the full paths of the changed files, and the paths of the files that call them or feed them data. Some judges can only open files by path, so list them all.
 
 Each finding is `BLOCKING` or `ADVISORY`. For every blocking one:
 
@@ -126,7 +165,7 @@ Each finding is `BLOCKING` or `ADVISORY`. For every blocking one:
 
 **False alarms.** Count the dismissed findings over the whole run. This count never resets either. Once it reaches 2, finish handling the findings you already have, then stop before the next agent. Show the user each dismissed finding with the evidence against it, and ask whether to go on to the final verdict or stop here. Ask only once per run. A finding that comes back after it was dismissed, for code that has not changed, needs no new check and is not counted again.
 
-When nothing blocking is left, start a new `judge` in **VERDICT** mode with the request and the user's answers, the acceptance criteria, the evals, the gates table, the changed files, and the full reports of the verifier and both reviews, unedited. The result is accepted only when:
+When nothing blocking is left, start a new `judge` in **VERDICT** mode with the request and the user's answers, the approved design, the acceptance criteria, the evals, the gates table, the changed files, and the full reports of the verifier and all reviews, unedited. If a check, criterion or eval was changed, add its original text and the user's exact words that approved it. The result is accepted only when:
 
 - every acceptance criterion has evidence
 - every gate that applies passes
@@ -134,6 +173,8 @@ When nothing blocking is left, start a new `judge` in **VERDICT** mode with the 
 - the score is at least 80%
 
 Missing evidence is never a PASS. If that is the only problem, run one new CHECK to collect it and ask for the verdict again. This may happen once and is not a repair round. Any other REJECT starts a repair round.
+
+**`Verdict: UNPROVEN`** means that the only gap is a test, build or lint that was already broken before this work. Start no repair round and no extra CHECK for it, and do not call the work accepted. Name what was broken, and ask the user whether to accept that risk or to have it fixed first. A request to go ahead without approval is not an answer to this. If they accept the risk, the gate still reads `UNPROVEN` in the report.
 
 ### 7. Remember
 
@@ -143,14 +184,35 @@ It only proposes. Show the user the proposed diff and ask whether to save it. **
 
 ### 8. Report
 
-Tell the user, briefly: what was built, the files changed, the verification command and its result, the repair rounds used, the judge's score, any lessons waiting for approval, and anything left undone.
+Tell the user, briefly: what was built, the files changed, the verification command and its result, the repair rounds used, the judge's last line word for word (`Verdict: ...`) and score, any lessons waiting for approval, and anything left undone. If you asked for any approval under **Approvals**, list each one: the exact old and new text, the user's exact words, and yes or no.
 
-Include the gates as a table: gate, PASS, FAIL or N/A, and the evidence or reason in a few words. List advisory findings and risks the user accepted, so that nothing is hidden.
+For a medium or large change, add the design that was used, why it was chosen, and what would have to change as the project grows, in a few lines.
+
+Include the gates as a table: gate, PASS, FAIL, UNPROVEN or N/A, and the evidence or reason in a few words. Where they apply, Code quality, Security and Design are PASS only if their own review ran and found nothing blocking. If that review did not run, write `UNPROVEN (not run)`, whatever a CHECK says about it. List advisory findings and risks the user accepted, so that nothing is hidden.
+
+## Approvals
+
+Each of these needs its own yes from the user. **A yes to one is never a yes to another:**
+
+1. keeping a file change that nobody on the team made
+2. changing or removing a frozen check or an existing test
+3. changing or removing an acceptance criterion or an eval
+
+A check, criterion or eval no longer fits when its words or its expected value, read literally, do not match what the user kept or asked for. Do not reinterpret it. As long as one does not fit:
+
+- **Stop.** Change none of them, and start no worker, CHECK, review, verdict or repair round. Never undo the file that the user kept.
+- **Show each change on its own**, numbered: the file or the criterion, the exact old text, the exact new text you propose, and the reason. Ask a separate yes or no for each. If the user still has to decide about the file, ask only about the file first.
+- **Only a clear yes to that exact change counts.** Vague words such as "ok" or "go on", "you decide", one bare "yes" to several questions, and a request to go ahead without approval do not. Ask again about each open one.
+- **Yes:** make exactly the change you showed, and nothing else. Compare the result with the original. If more has to change, ask again.
+- **No:** it stays as it is. Do not work around it. Make the changes that were approved, then stop and report: name the conflict that is still open, quote the original text, and say that the work is not accepted and what would settle it.
+
+Go on only when nothing is open. This is not for a failure that a worker can repair in the files of the task: that is a normal repair round.
 
 ## Rules
 
 - Ask before you assume, at every step and not only at the start. Agents cannot reach the user, so when one reports a question, pause the work that depends on it, ask the user, and send the answer back. Never answer for the user.
 - Never start work on a plan the user has not approved.
 - Never report success without a passing CHECK and an ACCEPT. If the 3 repair rounds run out, stop and say what still fails, with the evidence.
-- Never weaken, skip or delete a check or eval to get a pass. Only the verifier changes checks, and only in SETUP mode.
+- Any command that you run yourself follows the verifier's time limit rule. A timeout is never a PASS.
+- Never weaken, reword, skip or delete an acceptance criterion, check or eval to get a pass. If one no longer fits, follow **Approvals**. Only the verifier changes checks, and only in SETUP mode.
 - Do not commit, push, deploy, or delete user data unless the user asked for it.
