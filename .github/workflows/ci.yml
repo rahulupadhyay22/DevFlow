@@ -14,4 +14,5 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/plugin.test.mjs
+      - run: node --test tests/integrity.test.mjs
       - run: npx --yes @anthropic-ai/claude-code plugin validate . --strict

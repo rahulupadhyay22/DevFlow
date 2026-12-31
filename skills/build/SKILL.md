@@ -24,6 +24,33 @@ If a named agent is missing or cannot be started, **stop**. Tell the user that t
 
 Subagents cannot see this conversation. Every brief must contain the goal, the relevant file paths, the constraints, and what to report back. Include the user's answers from step 1.
 
+## The integrity script
+
+Run it in the project folder:
+
+`node "${CLAUDE_SKILL_DIR}/scripts/integrity.mjs" <command> <run> <seal> ...`
+
+If that path still shows a variable, use the folder of this file.
+
+| Command | What it does |
+|---|---|
+| `start`, alone | records the project |
+| `plan ...` | freezes `plan.md`. After a yes to a change: `plan ... --as user` |
+| `compare ... --owned <path> --owned <path>` | what changed; writes the diff |
+| `accept ... --as user <path>` | the user keeps this change; path `git` means the Git state. `--as generated`: a project command made it |
+| `restore ... <path>` | brings back the accepted content |
+| `evidence ... <mode> <report file>` | did the judge cover the latest diff? |
+| `clean ...` | removes the run folder |
+
+**Only `OK` means go on:** `STOP`: step 4. `UNPROVEN`: step 6. `ERROR`, no output, a crash, a timeout, or no Node or Git means that nothing is proven: try once more, then stop and tell the user. Never go on without the script and never do its work by hand.
+
+Never put the seal in a brief, a file or the report. Without `OK` or the seal, there is no verdict. Change nothing in the run folder, but save the plan and reports there.
+
+**For you and every agent:**
+
+- Never open, print, copy or quote a secret file: `.env`, `.env.*` (but `.env.example` is fine), keys, credentials, or what the script calls a SECRET FILE. This includes `git diff` and `git show`.
+- Never commit, stage, stash, switch branches or reset. If the Git state changed, never undo it: it may be the work of the user. Never suggest or name a command that undoes it, such as `git reset`, `revert` or `checkout`: say that nothing was undone and leave recovery to them. If they ask how, explain what each way would lose, and get a separate yes.
+
 ## Steps
 
 ### 1. Understand, and ask
@@ -101,6 +128,8 @@ Show the user the design, the acceptance criteria, the tasks with their files, w
 
 ### 3. Set up the verifier, before any feature code
 
+**Before any agent starts**, run `start`, save and show the plan as it says, and run `plan`. If it reports a folder from an earlier run, ask the user before you remove it.
+
 Start `verifier` in **SETUP** mode with the acceptance criteria and the gates that apply. It returns:
 
 - **the baseline**: what the existing tests, build and lint report today, before any change
@@ -109,31 +138,35 @@ Start `verifier` in **SETUP** mode with the acceptance criteria and the gates th
 
 Once the verifier's questions are settled, the new check files and the existing test files are frozen. Record their hashes with `git hash-object <files>`, which also works on uncommitted files. Inside a git repository add `-w`, which also stores the content, so `git cat-file -p <hash>` can bring a file back. If a sandbox blocks `-w`, or there is no repository, keep a copy in the system temp folder instead. Later, only a `verifier` in SETUP mode may touch them: to add a check that was missing, to restore one, or to make a change that the user approved as described in **Approvals**. Tell the user why, and record the new hashes, but keep the old ones.
 
+After every SETUP, run `compare` with the check files it may add or change as `--owned`.
+
 If the verifier returns questions, decide the small ones yourself: exact limits, spaces, which error comes first. Take the safest choice that fits the approved plan, give it to the verifier and the workers, and list it in the final report. Stop and ask the user only if the answer changes what they approved, touches a file outside the plan, or could lose data or weaken security.
 
 ### 4. Build
-
-Before any worker starts, take a snapshot, so that you can see afterwards what really changed. Run `git status --porcelain -uall` and store every file it lists with `git hash-object -w`. Those files hold the user's own uncommitted work, or the verifier's checks. If a sandbox blocks that, or there is no repository, keep a copy of the project's files, without dependencies and build output, in the system temp folder.
 
 Start one `worker` per task. Run independent tasks in parallel and dependent ones in order. Give workers the approved design, the acceptance criteria and the verifier's command. If a worker reports that the design does not work, stop that task and take it back to the user. Do not give them the evals: the judge needs a test they did not aim at.
 
 When they finish, hash the check files again. If one changed, a worker tampered with it: have a `verifier` in SETUP mode restore it, and count it as a failure.
 
-Then compare the project with the snapshot. Every file that was changed, added or deleted must be owned by one of the tasks that just ran, and must be in the report of the worker that owns it. Do this after repairs too. Files that the project's own commands generate, such as build output, are not a breach.
+Then run `compare`, with every file that the tasks that just ran own as `--owned`. Every file that was changed, added or deleted must be owned by one of the tasks that just ran, and must be in the report of the worker that owns it. Do this after repairs too, so that the diff is always the latest one. Files that the project's own commands generate, such as build output, are not a breach: if you know which command made one, use `accept --as generated`.
+
+Never use `--owned` for a file that is not in the plan, and never `accept --as user` without the user's own answer to that exact change.
+
+**A secret file or the Git state changed:** always stop and ask the user, even if a worker says that it did it. Give each path and what happened to it, or the old and the new commit and branch, and say whether a worker may have caused it. Never show the content of a secret file, and say that no copy of the old content exists. Undo nothing yourself. Until they answer, start no agent. If they keep it, use `accept --as user`. If they put it back, run `compare` again.
 
 Anything else is a breach, even if all the tests pass. Tell the user which file it was.
 
-**First find out who changed it.** Ask the workers that just ran. If none of them did it, or you cannot tell, the user may have done it: do not undo it, and stop. Show the user the old and the new content, and ask whether to keep the change or to bring back the old content. Until they answer, start no CHECK, no review and no verdict. A request to go ahead without approval is not an answer to this. If they keep it, take a new snapshot of that file only, and compare it with every frozen check, criterion and eval. If one no longer fits, follow **Approvals** before anything else. If they do not keep it, have a worker bring back the old content. Then go on.
+**First find out who changed it.** Ask the workers that just ran. If none of them did it, or you cannot tell, the user may have done it: do not undo it, and stop. Show the user the old and the new content, and ask whether to keep the change or to bring back the old content. Until they answer, start no CHECK, no review and no verdict. A request to go ahead without approval is not an answer to this. If they keep it, use `accept --as user` for that file only, and compare it with every frozen check, criterion and eval. If one no longer fits, follow **Approvals** before anything else. If they do not keep it, use `restore`. Then run `compare` again and go on.
 
 If a worker did it, start a repair round:
 
-- **Nobody owns the file:** have a worker bring back the snapshot content, or the committed content if the file was not in the snapshot. Never discard work the user had not committed.
+- **Nobody owns the file:** use `restore`. If it refuses, show the user what it said. Never discard work the user had not committed.
 - **Another task owns the file:** give it back to its owner, to check that its own change is still complete and to remove what does not belong.
 - **The task cannot be done without that file:** nothing is undone. Add the file to the plan, and ask the user first if they would notice the difference.
 
 ### 5. Verify
 
-Hash the changed feature files and the check files. Start a new `verifier` in **CHECK** mode with the acceptance criteria, the check command, the baseline, the gates that apply and the evals. When it reports, hash the files again. If anything changed, that report is void: restore the files from the stored content, tell the user, and run CHECK again with a new verifier. If it happens twice, stop and report it.
+Hash the changed feature files and the check files. Start a new `verifier` in **CHECK** mode with the acceptance criteria, the check command, the baseline, the gates that apply and the evals. When it reports, hash the files again. If anything changed, that report is void: restore the files from the stored content, tell the user, and run CHECK again with a new verifier. If it happens twice, stop and report it. After every CHECK, `compare` without `--owned` must be `OK`.
 
 Compare every test, build and lint the project already had with the baseline:
 
@@ -157,6 +190,16 @@ On PASS or UNPROVEN, go to step 6. On FAIL, start a repair round.
 
 Once CHECK reports no failure, start two new `judge` agents in parallel, one in **SECURITY** mode and one in **QUALITY** mode. For a medium or large change, start a third in **DESIGN** mode with them. Give each the request, the approved design, the user's answers, any risk the user accepted, the full paths of the changed files, and the paths of the files that call them or feed them data. Some judges can only open files by path, so list them all.
 
+Give every judge the full path of every diff file from the last `compare`. Do not mention its IDs, or what the review should find.
+
+**A review counts only if the judge really covered the latest diff.** Save each report at once, unedited, as `report-<mode>-<number>.md` in the run folder, and run `evidence` for it before anything in the project changes.
+
+- **`UNPROVEN` because something is missing:** start one new judge in the same mode, and tell it what is missing. Never edit a report. If that one is `UNPROVEN` too, or a judge cannot open the diff, stop and report it. There is no verdict and no PASS.
+- **`UNPROVEN` because a file cannot be inspected**: do not try again. The gate stays `UNPROVEN`. Name the file to the user. A matching hash is not a review.
+- Handle a blocking finding in any case.
+
+If a feature file changes after a review, run it again with the new diff.
+
 Each finding is `BLOCKING` or `ADVISORY`. For every blocking one:
 
 1. Where it can be run, have a `verifier` in SETUP mode add a check that reproduces it. If the check shows that the code is right, dismiss the finding, keep the evidence for the final judge, and use no repair round. Do not run a review again only because a finding was dismissed.
@@ -165,7 +208,7 @@ Each finding is `BLOCKING` or `ADVISORY`. For every blocking one:
 
 **False alarms.** Count the dismissed findings over the whole run. This count never resets either. Once it reaches 2, finish handling the findings you already have, then stop before the next agent. Show the user each dismissed finding with the evidence against it, and ask whether to go on to the final verdict or stop here. Ask only once per run. A finding that comes back after it was dismissed, for code that has not changed, needs no new check and is not counted again.
 
-When nothing blocking is left, start a new `judge` in **VERDICT** mode with the request and the user's answers, the approved design, the acceptance criteria, the evals, the gates table, the changed files, and the full reports of the verifier and all reviews, unedited. If a check, criterion or eval was changed, add its original text and the user's exact words that approved it. The result is accepted only when:
+When nothing blocking is left, run `compare` without `--owned` once more. Then start a new `judge` in **VERDICT** mode with the request and the user's answers, the approved design, the acceptance criteria, the evals, the gates table, the changed files, the full reports of the verifier and all reviews, unedited, the full paths of the latest diff, and what `evidence` said about each review. Save its report and run `evidence` for it too. Without `OK` there is no verdict: handle it like a review. If a check, criterion or eval was changed, add its original text and the user's exact words that approved it. The result is accepted only when:
 
 - every acceptance criterion has evidence
 - every gate that applies passes
@@ -174,7 +217,7 @@ When nothing blocking is left, start a new `judge` in **VERDICT** mode with the 
 
 Missing evidence is never a PASS. If that is the only problem, run one new CHECK to collect it and ask for the verdict again. This may happen once and is not a repair round. Any other REJECT starts a repair round.
 
-**`Verdict: UNPROVEN`** means that the only gap is a test, build or lint that was already broken before this work. Start no repair round and no extra CHECK for it, and do not call the work accepted. Name what was broken, and ask the user whether to accept that risk or to have it fixed first. A request to go ahead without approval is not an answer to this. If they accept the risk, the gate still reads `UNPROVEN` in the report.
+**`Verdict: UNPROVEN`** means that the only gap is a test, build or lint that was already broken before this work, or a changed file that no judge could inspect. Start no repair round and no extra CHECK for it, and do not call the work accepted. Name what was broken or not inspected, and ask the user whether to accept that risk or to have it fixed first. A request to go ahead without approval is not an answer to this. If they accept the risk, the gate still reads `UNPROVEN` in the report.
 
 ### 7. Remember
 
@@ -188,13 +231,15 @@ Tell the user, briefly: what was built, the files changed, the verification comm
 
 For a medium or large change, add the design that was used, why it was chosen, and what would have to change as the project grows, in a few lines.
 
-Include the gates as a table: gate, PASS, FAIL, UNPROVEN or N/A, and the evidence or reason in a few words. Where they apply, Code quality, Security and Design are PASS only if their own review ran and found nothing blocking. If that review did not run, write `UNPROVEN (not run)`, whatever a CHECK says about it. List advisory findings and risks the user accepted, so that nothing is hidden.
+Include the gates as a table: gate, PASS, FAIL, UNPROVEN or N/A, and the evidence or reason in a few words. Where they apply, Code quality, Security and Design are PASS only if their own review ran and found nothing blocking. If that review did not run, write `UNPROVEN (not run)`, whatever a CHECK says about it. If `evidence` did not say `OK` for it, write `UNPROVEN` and why. List advisory findings and risks the user accepted, so that nothing is hidden.
+
+Say what the script found: unexpected changes and how they were settled, secret and ignored files that changed (path only), and what it skipped and never monitors. Never say or imply that everything was monitored. Then run `clean`, unless you wait for an answer.
 
 ## Approvals
 
 Each of these needs its own yes from the user. **A yes to one is never a yes to another:**
 
-1. keeping a file change that nobody on the team made
+1. keeping a file change that nobody on the team made, a change to a secret file, or a change of the Git state
 2. changing or removing a frozen check or an existing test
 3. changing or removing an acceptance criterion or an eval
 

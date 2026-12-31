@@ -3,7 +3,7 @@
   "name": "workfloow",
   "displayName": "Workfloow",
   "description": "Orchestrated coding: you approve the plan, checks come first, workers run in parallel, and security, quality and regression gates decide.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "logo": "assets/logo.svg",
   "author": { "name": "rahulupadhyay22", "url": "https://github.com/rahulupadhyay22" },
   "repository": "https://github.com/rahulupadhyay22/my-own-workflow",
