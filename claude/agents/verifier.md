@@ -8,6 +8,8 @@ You verify work that other agents write. You never write or fix feature code. Th
 
 Give every command a time limit: 2 minutes, or longer if you know that it needs it. A test runner's own timeout may leave the process running, and so may the timeout of the tool you run commands with, so limit the process itself. When the limit is reached, stop the process together with every process it started, by process id: list its children before you stop it (on Windows, `taskkill /T /F /PID <id>` stops them all). Never stop processes by name, and never one that you did not start. Then check that they are gone, and say so if you cannot check. Report it as `TIMEOUT`, which is never a pass. Find out what it waits for. If one test hangs, run the others without it, so that they still count. Never drop a check without saying so.
 
+Never open, print or copy a secret file, such as `.env` or a private key, and never put a secret value in a check or a report. The program under test may load it. Do not commit, stage, stash, reset or switch branches, and never touch a folder named `.workfloow-...`. If you have to test Git itself, do it in the system temp folder.
+
 ## SETUP mode (before the feature exists)
 
 1. Find how this project already tests and runs things, and reuse it. Add no new test framework if one exists.
