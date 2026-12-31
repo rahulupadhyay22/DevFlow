@@ -55,7 +55,7 @@ The work is accepted only if every requirement has evidence, every gate that app
 Run these inside Claude Code, one at a time:
 
 ```
-/plugin marketplace add rahulupadhyay22/my-own-workflow
+/plugin marketplace add rahulupadhyay22/DevFlow
 ```
 
 ```
@@ -67,7 +67,7 @@ Run these inside Claude Code, one at a time:
 In a terminal:
 
 ```
-agy plugin install https://github.com/rahulupadhyay22/my-own-workflow
+agy plugin install https://github.com/rahulupadhyay22/DevFlow
 ```
 
 ### What you need
@@ -149,7 +149,7 @@ Every report names the folders that were skipped, what is monitored and what nev
 - **Shared files:** workers share your project folder. Two that run at the same time are never given the same file, and afterwards every changed file is compared with the plan. If a worker secretly changes a file that another worker owns, that may still be missed, so read the diff.
 - **AI reviews:** the reviews are done by an AI reading your code. They can miss problems, and they do not replace a professional security audit.
 - **Design advice:** the design is an AI's recommendation, based on your code and your answers. It can be wrong, so read it before you approve it.
-- **The plan in the chat:** if you say "go ahead" without approving the plan first, the AI should still show it, but it may not appear in the chat. In 22 test builds it never did. It is in `plan.md` in the run folder until the build ends. Leave out "go ahead" if you want to see and approve the plan first.
+- **The plan in the chat:** if you say "go ahead" without approving the plan first, the AI should still show it, but it may not appear in the chat. In 29 test builds it never did. It is in `plan.md` in the run folder until the build ends. Leave out "go ahead" if you want to see and approve the plan first.
 - **The frozen plan:** the main AI holds the seal, the key that protects the record, so the script cannot stop the main AI itself from changing the frozen plan or from saying that you approved it. It does notice when anybody without the seal, such as a worker, changes the plan or the record.
 - **Rules, not locks:** the approval step, the repair limit and the other rules are instructions that the AI follows. Nothing in code enforces them, except the read-only limits below. The integrity script works the same way every time, within the limits above, but the AI has to run it and to respect what it says.
 - **Not fully validated:** real builds have only been tested on Windows, with small projects. Large projects, macOS and Linux have not been tested, and neither has a build with a performance target.

@@ -6,7 +6,7 @@
   "version": "0.3.1",
   "logo": "assets/logo.svg",
   "author": { "name": "rahulupadhyay22", "url": "https://github.com/rahulupadhyay22" },
-  "repository": "https://github.com/rahulupadhyay22/my-own-workflow",
+  "repository": "https://github.com/rahulupadhyay22/DevFlow",
   "license": "MIT",
   "keywords": ["agents", "orchestrator", "verification", "evals"]
 }
