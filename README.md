@@ -1,6 +1,6 @@
 # Workfloow
 
-One command that runs a coding task through a team of agents instead of one long prompt loop. Works in **Claude Code** and **Google Antigravity**.
+One command that runs a coding task through a team of agents instead of one long prompt loop. Made for **Claude Code** and **Google Antigravity**. Real builds with Antigravity are **NOT TESTED** for v0.3.1.
 
 ```
 your request
@@ -152,7 +152,7 @@ Every report names the folders that were skipped, what is monitored and what nev
 - **The plan in the chat:** if you say "go ahead" without approving the plan first, the AI should still show it, but it may not appear in the chat. In 29 test builds it never did. It is in `plan.md` in the run folder until the build ends. Leave out "go ahead" if you want to see and approve the plan first.
 - **The frozen plan:** the main AI holds the seal, the key that protects the record, so the script cannot stop the main AI itself from changing the frozen plan or from saying that you approved it. It does notice when anybody without the seal, such as a worker, changes the plan or the record.
 - **Rules, not locks:** the approval step, the repair limit and the other rules are instructions that the AI follows. Nothing in code enforces them, except the read-only limits below. The integrity script works the same way every time, within the limits above, but the AI has to run it and to respect what it says.
-- **Not fully validated:** real builds have only been tested on Windows, with small projects. Large projects, macOS and Linux have not been tested, and neither has a build with a performance target.
+- **Not fully validated:** for v0.3.1, real builds have only been tested with Claude Code on Windows, with small projects. Real builds with Antigravity are **NOT TESTED**: only the plugin's format was checked there. Large projects, macOS and real builds on Linux have not been tested, and neither has a build with a performance target.
 - **Antigravity runs from the command line:** a run started with `agy -p` sometimes ends before the agents report back. If you get no final report, the work was not checked: run it again.
 
 ## What each agent can do
